@@ -15,7 +15,7 @@ Needs python-pptx and playwright with /usr/bin/google-chrome."""
 import re, json, glob, sys, os, asyncio
 from pptx import Presentation
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
+ROOT = os.environ.get("SEN0401_ROOT") or os.path.dirname(HERE)   # SEN0401_ROOT lets the self-test point the checker at a fixture tree
 KNOWN = json.load(open(os.path.join(HERE, "sen0401_known_abbreviations_v1_0_0.json"), encoding="utf-8"))
 def latest(pat):
     return sorted(glob.glob(pat), key=lambda f: [int(x) for x in re.findall(r'_v(\d+)_(\d+)_(\d+)', f)[-1]])[-1]
