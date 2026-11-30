@@ -38,7 +38,12 @@ def main(n, dv, pv, pre=None):
     pr = Presentation(D); slides = list(pr.slides)
     for sn, shapes in (json.load(open(pre)) if pre else {}).items():   # PRE: {"slide number": {"shape name": "new text"}} -- wording changes the rulings need that an inline expansion cannot make (a title or a narrow box)
         for sh in walk(slides[int(sn) - 1].shapes):
-            if sh.name in shapes and sh.has_text_frame:
+            if sh.shape_type == 19 and isinstance(shapes.get(sh.name), dict):   # a table: {"row,col": "new text"}
+                for rc, txt in shapes[sh.name].items():
+                    r_, c_ = map(int, rc.split(",")); rr = sh.table.cell(r_, c_).text_frame.paragraphs[0].runs
+                    rr[0].text = txt
+                    for x in rr[1:]: x.text = ""
+            elif sh.name in shapes and sh.has_text_frame:
                 r0 = sh.text_frame.paragraphs[0].runs[0]; r0.text = shapes[sh.name]
                 for r in sh.text_frame.paragraphs[0].runs[1:]: r.text = ""
     stream = [(i, tf) for i, s in enumerate(slides) for tf in frames(s)]
@@ -55,7 +60,7 @@ def main(n, dv, pv, pre=None):
           for i, tf in stream:
               mm = wd(k).search(tf.text)
               if mm:
-                  if not (re.search(re.escape(full) + r'[\w.-]*(?:\s+[\w.-]+)?\s*\(\s*$', tf.text[:mm.start()], re.I) or (k == 'HASH160' and re.search(r'RIPEMD-160\)?\s*\(\s*$', tf.text[:mm.start()]))):
+                  if not (tf.text[mm.start():].startswith(full) or re.search(re.escape(full) + r'[\w.-]*(?:\s+[\w.-]+)?\s*\(\s*$', tf.text[:mm.start()], re.I) or (k == 'HASH160' and re.search(r'RIPEMD-160\)?\s*\(\s*$', tf.text[:mm.start()]))):
                       (fixed if expand_in_frame(tf, k, full) else stuck).append((k, i + 1))
                   break
     nd = D.replace(re.findall(r'_v\d+_\d+_\d+', D)[-1], "_v" + dv); pr.save(nd)

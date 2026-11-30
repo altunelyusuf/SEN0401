@@ -58,7 +58,7 @@ async def check(br, n):
         for b in st + lec:
             m = wd(k).search(b)
             if m:
-                if not (re.search(re.escape(fn) + r'[\w.-]*(?:\s+[\w.-]+)?\s*\(\s*$', b[:m.start()], re.I) or (k == 'HASH160' and re.search(r'RIPEMD-160\)?\s*\(\s*$', b[:m.start()]))): a3.append([k, b[max(0, m.start()-50):m.end()+12].replace("\n", " ")])
+                if not (b[m.start():].startswith(fn) or re.search(re.escape(fn) + r'[\w.-]*(?:\s+[\w.-]+)?\s*\(\s*$', b[:m.start()], re.I) or (k == 'HASH160' and re.search(r'RIPEMD-160\)?\s*\(\s*$', b[:m.start()]))): a3.append([k, b[max(0, m.start()-50):m.end()+12].replace("\n", " ")])
                 break
     rep["A3"] = a3
     text = (full + "\n" + "\n".join(lec)).lower().replace(' ', '').replace('-', '')
