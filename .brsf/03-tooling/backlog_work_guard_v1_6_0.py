@@ -64,6 +64,13 @@ THE GUARD MUST NOT BE ABLE TO PASS OVER NOTHING (the failure it exists to preven
 
 Exit 0 compliant (or not work), 2 a violation or a guard that could not examine anything (block), 1 usage error.
 Reads only; never edits the repository or the register. Needs rdflib and git.
+
+v1.6.0 (ruling G258, Owner, 2026-11-30): THE REGISTER DECIDES, THE GUARD ONLY CARRIES IT OUT. A configuration that names no `active_lineage` follows the register
+convention: the governed paths are the ones the lineages of the register record (backlog:governsWorkPath), the lineage a file belongs to is the lineage that
+records its path, and a work commit names a ready item of a lineage that governs every governed file it changes. The guard then holds no lineage by name, so an
+archived lineage leaves nothing pointing at it; with no lineage recording a path the guard refuses to guard nothing. A configuration that names an active lineage
+behaves as before. A commit of the configuration alone that removes `active_lineage` (and `work_paths`), stating `Guard-Install: REASON`, is accepted: it hands
+the decision to the register and cannot widen what a commit may do.
 """
 import fnmatch, glob, importlib.util, json, os, re, subprocess, sys
 
@@ -159,6 +166,8 @@ class Guard:
                 prot.append(self.cfg["tooling_dir"].strip("/") + "/**")
         self.protected = [glob_re(p) for p in prot]
         self.lineage = self.cfg.get("active_lineage")
+        self.by_register = not self.lineage          # v1.6.0: no named lineage -- the lineages and their paths are read from the register
+        self._paths = None
         inst = [".githooks/**", ".claude/settings.json", ".github/workflows/backlog-work-guard.yml"]
         if self.cfg.get("tooling_dir"):
             inst.append(self.cfg["tooling_dir"].strip("/") + "/**")
@@ -173,6 +182,37 @@ class Guard:
             except ImportError as e:
                 raise SystemExit(f"GUARD BLOCKS: cannot read the register without {e.name or 'a Python module'}: install rdflib and pyshacl (python3 -m pip install rdflib pyshacl)")
         return self._ready
+
+    def register_paths(self, g=None):
+        """v1.6.0: {lineage name: [patterns]} for every lineage of the register that records a path it governs. Read once from the working tree unless G is given."""
+        if g is None and self._paths is not None:
+            return self._paths
+        gg = g if g is not None else self.graph(tolerant=True)
+        out = {}
+        if gg is not None:
+            B = self.ready.B
+            for L, pth in gg.subject_objects(B.governsWorkPath):
+                out.setdefault(str(L).replace("/", "#").rsplit("#", 1)[-1], []).append(str(pth))
+        if g is None:
+            self._paths = out
+        return out
+
+    def governing(self, path, g=None):
+        """v1.6.0: the lineages whose recorded paths hold PATH, sorted."""
+        path = re.sub(r"^\./", "", path)
+        return sorted(l for l, pats in self.register_paths(g).items() if any(glob_re(x).match(path) for x in pats))
+
+    def handover_to_register(self, files, old_text, new_text):
+        """v1.6.0: True when the only changed file is the configuration and the change only removes the named lineage and the folder list, so that the register decides."""
+        rel_cfg = os.path.relpath(os.path.abspath(self.config_path), self.root)
+        if list(files) != [rel_cfg]:
+            return False
+        try:
+            old, new = json.loads(old_text), json.loads(new_text)
+        except Exception:
+            return False
+        gone = ("active_lineage", "work_paths")
+        return bool(old.get("active_lineage")) and "active_lineage" not in new and "work_paths" not in new and {k: v for k, v in old.items() if k not in gone} == new
 
     def is_install_only(self, files):
         """True when every changed file is one of the guard's own files (the configuration is not among them)."""
@@ -223,6 +263,8 @@ class Guard:
             return False        # interpreter bytecode is never work; running the tools writes it into their own directory
         if any(r.match(path) for r in self.protected):
             return True
+        if self.by_register and not any(r.match(path) for r in self.exempt) and (self.governing(path) or self.is_register(path)):
+            return True
         return any(r.match(path) for r in self.work) and not any(r.match(path) for r in self.exempt)
 
     def state_of(self, g):
@@ -259,6 +301,12 @@ class Guard:
         """A guard over nothing proves nothing: fail unless the configuration reaches real files. Returns (errors, warnings): a work path that matches
         no tracked file is a warning while the lineage is not ready and an error once it is (G248)."""
         errs, warns = [], []
+        if self.by_register:
+            if not self.cfg.get("register"):
+                errs.append("register is not configured")
+            elif not self.register_paths():
+                errs.append("no lineage of the register records a path it governs (governsWorkPath): the guard governs nothing; record the paths on the lineage whose work they are")
+            return errs, warns
         if not self.work:
             errs.append("work_paths is empty: the guard governs nothing")
         if not self.cfg.get("register"):
@@ -406,6 +454,20 @@ def cmd_status(gd, out=print):
     except SystemExit as e:
         out(str(e)); _refuse(gd, out)       # an unreadable register still gets the permitted acts (G248)
         return 1
+    if gd.by_register:
+        errs, warns = gd.self_check(g)
+        paths = gd.register_paths()
+        out("BACKLOG GUARD  the register decides (no lineage is named in the configuration): %d lineage(s) record the paths they govern" % len(paths))
+        for lin in sorted(paths):
+            gd.lineage = lin
+            miss = gd.ready.evaluate(g, lin, None, emit=lambda *_: None)
+            out(f"  lineage {lin}: " + ("READY" if not miss else f"NOT READY ({len(miss)} fact(s) missing)") + "; governs " + ", ".join(sorted(paths[lin])))
+            out("    NEXT REQUIRED ACT: " + gd.next_act(g))
+        gd.lineage = None
+        for e in errs:
+            out("  GUARD CONFIG: " + e)
+        out("A file under a governed path changes only in a commit that names a ready item of a lineage that governs it (`Work-Item:` trailer).")
+        return 1 if errs else 0
     errs, warns = gd.self_check(g)
     lines = []
     miss = gd.ready.evaluate(g, gd.lineage, None, emit=lines.append)
@@ -451,6 +513,13 @@ def cmd_edit(gd, path, out=print):
         out(str(e)); _refuse(gd, out)
         return 2
     lines = []
+    if gd.by_register:
+        govs = gd.governing(rel)
+        if not govs:
+            return 0
+        if [l for l in govs if not gd.ready.evaluate(g, l, None, emit=lambda *_: None)]:
+            return 0
+        gd.lineage = govs[0]
     miss = gd.ready.evaluate(g, gd.lineage, None, emit=lines.append)
     if miss:
         out(f"GUARD BLOCKS this edit of {rel}: it is governed work and lineage {gd.lineage} is not ready.")
@@ -475,6 +544,12 @@ def cmd_commit_msg(gd, msgfile, out=print):
     errs, warns = gd.self_check()
     for w in warns:
         out("guard: warning: " + w)
+    if errs and gd.by_register and all("governs nothing" in e for e in errs):
+        # v1.6.0: with no path recorded yet (or the last lineage archived) the register must still be writable, or no lineage could ever record one
+        staged = staged_files(gd.root)
+        if staged and all(gd.is_register(f) for f in staged):
+            out("guard: a record commit (it changes only the register); no lineage records a governed path yet, and recording one is what this commit is for")
+            return 0
     if errs:
         for e in errs:
             out("GUARD BLOCKS: " + e)
@@ -499,12 +574,18 @@ def cmd_commit_msg(gd, msgfile, out=print):
         if gd.config_narrowing(files, old_t, new_t):
             out("guard: a guard-install commit (the configuration only replaces an exact register path by the pattern of the same stem, `Guard-Install:` stated); it cannot weaken the guard and is listed by the range check")
             return 0
+        if gd.handover_to_register(files, old_t, new_t):
+            out("guard: a guard-install commit (the configuration no longer names a lineage or a folder list: the register decides, `Guard-Install:` stated); it is listed by the range check")
+            return 0
     if not items and INSTALL.search(msg) and gd.is_install_only(work) and len(work) == len(files):
         out("guard: a guard-install commit (only the guard's own files, `Guard-Install:` stated); it is listed by the range check")
         return 0
     if gd.is_record_commit(work):
         out("guard: a record commit (it changes only the register, " + ", ".join(work[:3]) + "); it needs no Work-Item and is listed by the range check")
         return 0
+    if gd.by_register:
+        govs = sorted({l for f in work for l in gd.governing(f)})
+        gd.lineage = govs[0] if govs else None          # the refusal speaks of the lineage that governs the files
     if not items:
         out("GUARD BLOCKS this commit: it changes governed work but names no `Work-Item: NAME` trailer.")
         out("  work files: " + ", ".join(work[:5]) + (" ..." if len(work) > 5 else ""))
@@ -517,6 +598,12 @@ def cmd_commit_msg(gd, msgfile, out=print):
         _refuse(gd, out)
         return 2
     bad = gd.check_items(g, items, out)
+    if gd.by_register:
+        named = {gd.item_lineage(g, n) for n in items}
+        for f in work:
+            gv = gd.governing(f)
+            if gv and not (set(gv) & named):
+                bad.append(f"{f} is governed by lineage {', '.join(gv)} and the commit names no item of it")
     for b in bad:
         out("GUARD BLOCKS this commit: " + b)
     if bad:
@@ -581,7 +668,7 @@ def cmd_range(gd, rng, out=print, strict_base=False):
                 o_t, n_t = git(gd.root, "show", f"{r}^:{rel_cfg}"), git(gd.root, "show", f"{r}:{rel_cfg}")
             except RuntimeError:
                 o_t = n_t = ""
-            if gd.config_narrowing(files, o_t, n_t):
+            if gd.config_narrowing(files, o_t, n_t) or gd.handover_to_register(files, o_t, n_t):
                 installs.append((r[:9], files))
                 continue
         if gd.is_record_commit(work, rev=r):

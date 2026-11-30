@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""backlog_work_guard_probe v1.6.0 -- proof that the work guard discriminates and cannot pass over nothing (L-95).
+"""backlog_work_guard_probe v1.7.0 -- proof that the work guard discriminates and cannot pass over nothing (L-95).
 
 Builds a real throwaway git repository, installs the guard with backlog_guard_install, and drives REAL git commits and
 the REAL Claude hook script against fixtures/fixture_execution_ready_negative (cite by stem, L-123), where the lineage
 Lin_Ready is fully built with one groomed item and Lin_Waiting has no Backlog stage. Every case states the outcome it
 must produce, both halves: what must pass AND what must be refused. Exit 0 when every expectation holds, 1 otherwise.
+v1.7.0 (guard 1.6.0, installer 1.3.0; ruling G258): the register convention. A configuration that names no lineage and no folder: the governed paths and the
+lineage of a file are read from the register; work needs a ready item of a lineage that governs the file; an archived lineage leaves nothing pointing at it; a
+guard with no recorded path refuses to guard nothing; the commit that hands an earlier configuration to the register is accepted, only with its reason. Three
+mutants of the guard must each lose a case.
 """
 import glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,7 +38,7 @@ def fresh(lineage="Lin_Ready", work=("app/**",)):
     shutil.copy(fx, os.path.join(d, "register.ttl"))
     open(os.path.join(d, "app", "main.py"), "w").write("print(1)\n"); open(os.path.join(d, "docs", "a.md"), "w").write("a\n")
     sh(d, "git", "add", "-A"); sh(d, "git", "commit", "-q", "-m", "baseline before the guard")
-    args = [sys.executable, os.path.join(d, "tools", "backlog_guard_install_v1_2_0.py"), d, "--tooling-dir", "tools",
+    args = [sys.executable, os.path.join(d, "tools", "backlog_guard_install_v1_3_0.py"), d, "--tooling-dir", "tools",
             "--register", "register.ttl", "--lineage", lineage]
     for w in work: args += ["--work-path", w]
     r = subprocess.run(args, capture_output=True, text=True)
@@ -74,7 +78,7 @@ r = commit(d, "docs only, no item needed", path="docs/a.md")
 expect("ACCEPTED: a commit that touches no governed work needs no item", r.returncode == 0)
 r = commit(d, "skipped the hook", noverify=True)
 expect("a --no-verify commit gets in locally (the hook alone can be skipped)", r.returncode == 0)
-g = os.path.join(d, "tools", "backlog_work_guard_v1_5_0.py")
+g = os.path.join(d, "tools", "backlog_work_guard_v1_6_0.py")
 r = sh(d, sys.executable, g, "range", "HEAD~2..HEAD")
 expect("REFUSED by the CI layer: the range check names the skipped commit",
        r.returncode == 2 and "names no Work-Item" in r.stdout and "examined" in r.stdout)
@@ -127,7 +131,7 @@ d3, r = fresh("Lin_Ready", work=("nowhere/**",))
 r = commit(d3, "work", path="docs/a.md")
 expect("REFUSED: a work path that matches no tracked file (a guard over nothing)",
        r.returncode != 0 and "matches no tracked file" in r.stdout + r.stderr)
-r = subprocess.run([sys.executable, os.path.join(d, "tools", "backlog_guard_install_v1_2_0.py"), d, "--tooling-dir", "tools",
+r = subprocess.run([sys.executable, os.path.join(d, "tools", "backlog_guard_install_v1_3_0.py"), d, "--tooling-dir", "tools",
                     "--register", "register.ttl", "--lineage", "Lin_Ready", "--work-path", "app/**"], capture_output=True, text=True)
 s2 = json.load(open(os.path.join(d, ".claude", "settings.json")))
 expect("installer is idempotent: hooks are not duplicated", len(s2["hooks"]["PreToolUse"]) == 1 and r.returncode == 0)
@@ -139,7 +143,7 @@ def committed():
     d, r = fresh()
     sh(d, "git", "add", "-A"); sh(d, "git", "commit", "-q", "--no-verify", "-m", "commit the installed guard files")
     return d
-gv = lambda d: os.path.join(d, "tools", "backlog_work_guard_v1_5_0.py")
+gv = lambda d: os.path.join(d, "tools", "backlog_work_guard_v1_6_0.py")
 head = lambda d: sh(d, "git", "rev-parse", "HEAD").stdout.strip()
 
 d6 = committed(); base = head(d6)
@@ -162,7 +166,7 @@ c["exempt_paths"] = [".githooks/**", ".backlog-guard.json", "tools/**"]; json.du
 sh(d7, "git", "add", "-A"); sh(d7, "git", "commit", "-q", "--no-verify", "-m", "exempt the guard files")
 r = commit(d7, "edit a hook, no item", path=".githooks/commit-msg")
 expect("REFUSED: no exempt path releases the guard's own files", r.returncode != 0 and "names no `Work-Item" in r.stdout + r.stderr)
-r = commit(d7, "edit the vendored guard, no item", path="tools/backlog_work_guard_v1_5_0.py")
+r = commit(d7, "edit the vendored guard, no item", path="tools/backlog_work_guard_v1_6_0.py")
 expect("REFUSED: the vendored tooling directory is governed work", r.returncode != 0 and "names no `Work-Item" in r.stdout + r.stderr)
 
 d8 = committed(); base8 = head(d8)
@@ -195,11 +199,11 @@ for x in (d6, d7, d8, d9): shutil.rmtree(x, ignore_errors=True)
 
 # G122: the session-start status carries the brief, and does not stop speaking when the brief is absent
 dB, _ = fresh()
-r = sh(dB, sys.executable, os.path.join(dB, "tools", "backlog_work_guard_v1_5_0.py"), "--config", ".backlog-guard.json", "status")
+r = sh(dB, sys.executable, os.path.join(dB, "tools", "backlog_work_guard_v1_6_0.py"), "--config", ".backlog-guard.json", "status")
 expect("the status prints the brief (focus, items in progress, checkpoints due, what a close needs)",
        r.returncode == 0 and all(k in r.stdout for k in ("FOCUS", "IN PROGRESS", "DUE", "TO CLOSE")) and "NEXT REQUIRED ACT" in r.stdout)
 os.remove(os.path.join(dB, "tools", "backlog_session_brief_v1_0_0.py"))
-r = sh(dB, sys.executable, os.path.join(dB, "tools", "backlog_work_guard_v1_5_0.py"), "--config", ".backlog-guard.json", "status")
+r = sh(dB, sys.executable, os.path.join(dB, "tools", "backlog_work_guard_v1_6_0.py"), "--config", ".backlog-guard.json", "status")
 expect("without the brief tool the status still speaks and says what is missing",
        r.returncode == 0 and "NEXT REQUIRED ACT" in r.stdout and "BRIEF" in r.stdout and "not shown" in r.stdout)
 shutil.rmtree(dB, ignore_errors=True)
@@ -211,7 +215,7 @@ os.makedirs(os.path.join(dP, "registers"))
 sh(dP, "git", "mv", "register.ttl", "registers/r_v1_0_0.ttl") if False else shutil.move(os.path.join(dP, "register.ttl"), os.path.join(dP, "registers", "r_v1_0_0.ttl"))
 cp_ = os.path.join(dP, ".backlog-guard.json"); c = json.load(open(cp_)); c["register"] = ["registers/r_v*.ttl"]; json.dump(c, open(cp_, "w"), indent=2)
 sh(dP, "git", "add", "-A"); sh(dP, "git", "commit", "-q", "--no-verify", "-m", "setup: the register cited by pattern and the guard committed")
-gP = os.path.join(dP, "tools", "backlog_work_guard_v1_5_0.py")
+gP = os.path.join(dP, "tools", "backlog_work_guard_v1_6_0.py")
 r = sh(dP, sys.executable, gP, "status")
 expect("a register cited by pattern is read (the lineage state is reported)", r.returncode == 0 and "NOT READY" in r.stdout)
 shutil.move(os.path.join(dP, "registers", "r_v1_0_0.ttl"), os.path.join(dP, "registers", "r_v1_1_0.ttl"))
@@ -223,7 +227,7 @@ r = sh(dP, sys.executable, gP, "range", "HEAD~1..HEAD")
 expect("the range check resolves the register at each revision", r.returncode == 0 and "VERDICT: PASS" in r.stdout)
 
 # the guard-install commit
-tf = os.path.join(dP, "tools", "backlog_work_guard_v1_5_0.py")
+tf = os.path.join(dP, "tools", "backlog_work_guard_v1_6_0.py")
 open(tf, "a").write("# re-vendored\n"); sh(dP, "git", "add", "-A")
 r = sh(dP, "git", "commit", "-q", "-m", "re-vendor the guard, no marker")
 expect("REFUSED while NOT READY: guard files changed with neither a Work-Item nor Guard-Install", r.returncode != 0 and "names no `Work-Item" in r.stdout + r.stderr)
@@ -269,7 +273,7 @@ dV, r = fresh(lineage="Lin_Waiting")
 shutil.move(os.path.join(dV, "register.ttl"), os.path.join(dV, "register_v1_0_0.ttl"))
 cfgp = os.path.join(dV, ".backlog-guard.json"); cfg = json.load(open(cfgp)); cfg["register"] = ["register_v1_0_0.ttl"]; json.dump(cfg, open(cfgp, "w"))
 sh(dV, "git", "add", "-A"); sh(dV, "git", "commit", "-q", "--no-verify", "-m", "version the register")
-gV = os.path.join(dV, "tools", "backlog_work_guard_v1_5_0.py")
+gV = os.path.join(dV, "tools", "backlog_work_guard_v1_6_0.py")
 sh(dV, "git", "mv", "register_v1_0_0.ttl", "register_v1_1_0.ttl"); sh(dV, "git", "commit", "-q", "--no-verify", "-m", "rename the register")
 r = sh(dV, sys.executable, gV, "status")
 expect("a register renamed to a later version is still read through its exact path (G161)", "cannot read the register" not in r.stdout + r.stderr and r.returncode in (0, 2))
@@ -873,6 +877,99 @@ expect("the status with an unreadable register says so and prints the permitted 
 r = sh(d, sys.executable, GP(d), "edit", "app/main.py")
 expect("the edit hook with an unreadable register says so and prints the permitted acts", r.returncode == 2 and "cannot read the register" in r.stdout + r.stderr and "PERMITTED in this state" in r.stdout + r.stderr)
 shutil.rmtree(d, ignore_errors=True)
+
+# v1.7.0: the register decides (ruling G258)
+def reg_text(archived=False, on="Lin_Ready"):
+    """The fixture register, with the path the ready lineage governs; archived: the lineage has left the live register."""
+    g = Graph(); g.parse(fx, format="turtle")
+    L = [x for x in g.subjects(RDF.type, URIRef(BL + "Lineage")) if str(x).endswith(on)][0]
+    if archived:
+        for p_, o_ in list(g.predicate_objects(L)): g.remove((L, p_, o_))
+    else:
+        g.add((L, URIRef(BL + "governsWorkPath"), Literal("app/**")))
+    return g.serialize(format="turtle")
+def by_register_clone(guard_file=None, on="Lin_Ready"):
+    d = tempfile.mkdtemp(prefix="guardreg_")
+    sh(d, "git", "init", "-q"); sh(d, "git", "config", "user.email", "p@x"); sh(d, "git", "config", "user.name", "p")
+    os.makedirs(os.path.join(d, "tools")); os.makedirs(os.path.join(d, "app")); os.makedirs(os.path.join(d, "docs"))
+    for tname in TOOLS:
+        shutil.copy(sorted(glob.glob(os.path.join(HERE, tname + "_v*.py")), key=sv)[-1], os.path.join(d, "tools"))
+    if guard_file: shutil.copy(guard_file, os.path.join(d, "tools", os.path.basename(guard_src)))
+    open(os.path.join(d, "register.ttl"), "w").write(reg_text(on=on))
+    open(os.path.join(d, "app", "main.py"), "w").write("print(1)\n"); open(os.path.join(d, "docs", "a.md"), "w").write("a\n")
+    sh(d, "git", "add", "-A"); sh(d, "git", "commit", "-q", "-m", "baseline before the guard")
+    inst = sorted(glob.glob(os.path.join(HERE, "backlog_guard_install_v*.py")), key=sv)[-1]
+    r = subprocess.run([sys.executable, inst, d, "--tooling-dir", "tools", "--register", "register.ttl"], capture_output=True, text=True)
+    sh(d, "git", *ARM); a = sh(d, "git", "commit", "-q", "-m", "Install the work guard", "-m", "Guard-Install: first installation")
+    return d, r, a
+def register_cases(guard_file=None):
+    res = {}
+    d, r, a = by_register_clone(guard_file)
+    cfg = json.load(open(os.path.join(d, ".backlog-guard.json")))
+    res["the installer writes a configuration that names no lineage and no folder, and says where the paths go"] = r.returncode == 0 and "active_lineage" not in cfg and "work_paths" not in cfg and "governsWorkPath" in r.stdout and a.returncode == 0
+    GPd = os.path.join(d, "tools", os.path.basename(guard_src))
+    st = sh(d, sys.executable, GPd, "status")
+    res["the status names the lineage that records a path and what it governs"] = st.returncode == 0 and "the register decides" in st.stdout and "lineage Lin_Ready" in st.stdout and "app/**" in st.stdout
+    r1 = commit(d, "work with no item"); o1 = r1.stdout + r1.stderr
+    res["a change under a governed path with no item is refused, and the refusal names the permitted acts"] = r1.returncode != 0 and "names no `Work-Item: NAME` trailer" in o1 and "PERMITTED in this state" in o1
+    sh(d, "git", "reset", "-q", "--hard", "HEAD")
+    r2 = commit(d, "work for a ready item", extra=("-m", "Work-Item: S_Groomed"))
+    res["the same change naming a ready item of the lineage that governs the file is accepted"] = r2.returncode == 0
+    dw, _, _ = by_register_clone(guard_file, on="Lin_Waiting")
+    r3 = commit(dw, "work naming a ready item of a lineage that does not govern the file", extra=("-m", "Work-Item: S_Groomed")); o3 = r3.stdout + r3.stderr
+    res["a ready item of a lineage that does not govern the file is refused, and the lineage that governs it is named"] = r3.returncode != 0 and "is governed by lineage Lin_Waiting" in o3
+    shutil.rmtree(dw, ignore_errors=True)
+    sh(d, "git", "reset", "-q", "--hard", "HEAD")
+    r4 = commit(d, "a file no lineage governs", path="docs/a.md")
+    res["a file under no governed path is not work and needs no item"] = r4.returncode == 0
+    base = sh(d, "git", "rev-list", "--max-parents=0", "HEAD").stdout.split()[0]
+    rg_ = sh(d, sys.executable, GPd, "range", base + "..HEAD")
+    res["the range check accepts the history of the clone"] = rg_.returncode == 0
+    # the lineage is archived: nothing points at it, and a guard with no recorded path refuses to guard nothing
+    open(os.path.join(d, "register.ttl"), "w").write(reg_text(archived=True)); sh(d, "git", "add", "register.ttl"); ra = sh(d, "git", "commit", "-q", "-m", "the lineage is set down")
+    st2 = sh(d, sys.executable, GPd, "status")
+    res["after the lineage is archived the status names no lineage and says the guard governs nothing"] = ra.returncode == 0 and "Lin_Ready" not in st2.stdout and "governs nothing" in st2.stdout and st2.returncode == 1 and "build the Mission stage" not in st2.stdout
+    open(os.path.join(d, "tools", "note.txt"), "w").write("x\n"); sh(d, "git", "add", "tools/note.txt"); r5 = sh(d, "git", "commit", "-q", "-m", "a guard file with no trailer"); o5 = r5.stdout + r5.stderr
+    res["with no lineage recording a path a governed commit is refused: the guard does not pass over nothing"] = r5.returncode != 0 and "governs nothing" in o5
+    sh(d, "git", "reset", "-q", "--hard", "HEAD")
+    open(os.path.join(d, "register.ttl"), "w").write(reg_text()); sh(d, "git", "add", "register.ttl"); r6 = sh(d, "git", "commit", "-q", "-m", "the next lineage records its path")
+    res["and the register stays writable, so the next lineage can record its path"] = r6.returncode == 0
+    shutil.rmtree(d, ignore_errors=True)
+    # an earlier configuration is handed to the register
+    d2, r = clone_in_state("ready")
+    if guard_file: shutil.copy(guard_file, os.path.join(d2, "tools", os.path.basename(guard_src)))
+    sh(d2, "git", *ARM); sh(d2, "git", "commit", "-q", "-m", "Install the work guard", "-m", "Guard-Install: first installation")
+    cfgp = os.path.join(d2, ".backlog-guard.json")
+    def drop(**keep):
+        c = json.load(open(cfgp)); c.pop("active_lineage", None); c.pop("work_paths", None); c.update(keep); json.dump(c, open(cfgp, "w")); sh(d2, "git", "add", ".backlog-guard.json")
+    drop(); x = sh(d2, "git", "commit", "-q", "-m", "the register decides", "-m", "Guard-Install: too early"); ox = x.stdout + x.stderr
+    res["handing over before any lineage records a path is refused: the guard would govern nothing"] = x.returncode != 0 and "governs nothing" in ox
+    sh(d2, "git", "reset", "-q", "--hard", "HEAD")
+    g2 = Graph(); g2.parse(os.path.join(d2, "register.ttl"), format="turtle")
+    L2 = [y for y in g2.subjects(RDF.type, URIRef(BL + "Lineage")) if str(y).endswith("Lin_Ready")][0]
+    g2.add((L2, URIRef(BL + "governsWorkPath"), Literal("app/**"))); g2.serialize(os.path.join(d2, "register.ttl"), format="turtle")
+    sh(d2, "git", "add", "register.ttl"); y = sh(d2, "git", "commit", "-q", "-m", "the lineage records the path it governs")
+    res["the lineage records its path in a commit of the register alone"] = y.returncode == 0
+    drop(); x = sh(d2, "git", "commit", "-q", "-m", "the register decides")
+    res["handing the configuration to the register without stating a reason is refused"] = x.returncode != 0
+    sh(d2, "git", "reset", "-q", "--hard", "HEAD")
+    drop(exempt_paths=["app/**"]); x = sh(d2, "git", "commit", "-q", "-m", "the register decides", "-m", "Guard-Install: hand over and more")
+    res["a handing over that also exempts a governed folder is refused"] = x.returncode != 0
+    sh(d2, "git", "reset", "-q", "--hard", "HEAD")
+    drop(); x = sh(d2, "git", "commit", "-q", "-m", "the register decides", "-m", "Guard-Install: the register decides (G258)")
+    res["a commit of the configuration alone that removes the named lineage and the folder list, with its reason, is accepted"] = x.returncode == 0
+    shutil.rmtree(d2, ignore_errors=True)
+    return res
+from rdflib import Literal
+for k, v in register_cases().items(): expect("register decides -- " + k, v)
+_gsrc = open(guard_src, encoding="utf-8").read()
+for what, old, new in (("the paths of the register are not read", "            for L, pth in gg.subject_objects(B.governsWorkPath):", "            for L, pth in []:"),
+                       ("an item of any lineage opens any file", "            if gv and not (set(gv) & named):", "            if False:"),
+                       ("any removal from the configuration counts as handing over", "        return bool(old.get(\"active_lineage\")) and \"active_lineage\" not in new and \"work_paths\" not in new and {k: v for k, v in old.items() if k not in gone} == new", "        return True")):
+    if _gsrc.count(old) != 1:
+        expect("mutant text found: " + what, False); continue
+    md = tempfile.mkdtemp(prefix="guardmut_"); mp = os.path.join(md, os.path.basename(guard_src)); open(mp, "w", encoding="utf-8").write(_gsrc.replace(old, new))
+    expect("mutant caught: " + what, not all(register_cases(mp).values())); shutil.rmtree(md, ignore_errors=True)
 
 # the acts of the tool are the acts of the register
 rg = Graph(); rg.parse(sorted(glob.glob(os.path.join(HERE, "..", "01-ontologies", "backlog_abox_v*.ttl")), key=sv)[-1], format="turtle")

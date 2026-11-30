@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """backlog_guard_install v1.2.0 -- put the work guard in the path of the act, in one command (ruling G101).
 
-  backlog_guard_install_v1_2_0.py REPO --tooling-dir DIR --register FILE --lineage NAME --work-path GLOB [...]
+  backlog_guard_install_v1_3_0.py REPO --tooling-dir DIR --register FILE                                    (the register decides: ruling G258, the convention of a new lineage)
+  backlog_guard_install_v1_3_0.py REPO --tooling-dir DIR --register FILE --lineage NAME --work-path GLOB [...]   (the earlier way: one named lineage and its folders)
+  v1.3.0: with no --lineage and no --work-path the configuration names neither; the guard reads the lineages and the paths they govern from the register
+  (backlog:governsWorkPath on each lineage), so nothing has to be changed when a lineage ends and the next one starts.
                                        [--exempt-path GLOB ...]
 
   REPO         the consumer repository (a git work tree)
@@ -97,7 +100,7 @@ def main(a):
     repo = os.path.abspath(a[0])
     tools = (opt("--tooling-dir") or "").strip("/")
     reg, lin, work, ex = opt("--register", True), opt("--lineage"), opt("--work-path", True), opt("--exempt-path", True)
-    if not (tools and reg and lin and work):
+    if not (tools and reg) or bool(lin) != bool(work):
         print(__doc__); return 1
     guard, hook = newest(repo, tools, "backlog_work_guard"), newest(repo, tools, "backlog_guard_claude_hook")
     if not guard or not hook:
@@ -108,7 +111,11 @@ def main(a):
     head = subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
     cfgp = os.path.join(repo, ".backlog-guard.json")
     cfg = json.load(open(cfgp)) if os.path.exists(cfgp) else {}
-    cfg.update({"register": reg, "active_lineage": lin, "work_paths": work, "exempt_paths": ex or cfg.get("exempt_paths", [])})
+    cfg.update({"register": reg, "exempt_paths": ex or cfg.get("exempt_paths", [])})
+    if lin:
+        cfg.update({"active_lineage": lin, "work_paths": work})
+    else:
+        cfg.pop("active_lineage", None); cfg.pop("work_paths", None)
     cfg.setdefault("governed_from", head)
     # v1.1.0 (G119): the guard's own files are always governed work and no exempt path releases them.
     cfg["tooling_dir"] = tools
@@ -131,6 +138,8 @@ def main(a):
         pat = "^" + _re.escape(w).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]") + "$"
         if not any(_re.match(pat, x) for x in tracked):
             print(f"warning: the work path '{w}' matches no tracked file; the guard treats that as a warning until the lineage is ready")
+    if not lin:
+        print("the register decides: record on each lineage the paths it governs, for example  <lineage> backlog:governsWorkPath \"chapters/**\" .  (a commit of the register alone)")
     paths = " ".join([".backlog-guard.json", ".githooks", ".claude/settings.json", ".github/workflows/backlog-work-guard.yml", tools])
     print("next act: commit the arming in one commit that changes nothing else:")
     print(f'  git add {paths} && git commit -m "Install the work guard" -m "Guard-Install: first installation"')
