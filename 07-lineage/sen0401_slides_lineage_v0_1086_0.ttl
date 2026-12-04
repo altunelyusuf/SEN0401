@@ -59539,3 +59539,24 @@ ex:Appr_ST_Rulings_Ch11_Story_1 a backlog:StepApproval ; backlog:approvesItem ex
     backlog:approvedByControl "backlog_box_step close: the shared step check of what the step changed and the records beside it, relying on 3 current approval(s) of the lineage" ; backlog:coversContentDigest "5394114e51fe2d87a97cf6f9f394a27b8d2c466155edbf89031eb27d2f9bbc9f" ; backlog:approvedAt "2026-12-02T12:26:12Z"^^xsd:dateTime .
 ex:Appr_It_6_18_Sprint_3 a backlog:StepApproval ; backlog:approvesItem ex:It_6_18 ; backlog:approvalOnControlLevel backlog:CL_Sprint ;
     backlog:approvedByControl "backlog_box_step close: the shared step check of what the step changed and the records beside it, relying on 3 current approval(s) of the lineage" ; backlog:coversContentDigest "663ac6586b87a530d8ce6e6b311b5f0c45d91d1b02eea692d41e04e14b44663f" ; backlog:approvedAt "2026-12-02T12:26:13Z"^^xsd:dateTime .
+
+# ---- change request 49 of ex:Lineage6, routed 2026-12-04 (G195, G266): page text shows as garbled characters in viewers that override the declared encoding ----
+ex:AC6_Encoding a backlog:AcceptanceCriterion ; rdfs:label "A chapter page is accepted when it reads the same in any viewer: its file holds no byte above 127, and the independent checker reports zero violations on it" ;
+    backlog:belongsToLineage ex:Lineage6 ;
+    backlog:hasGherkinText "Given the 14 chapter pages, when a page is served with a wrong character set (Windows-1252) and when it is served as UTF-8, then its visible text and its attributes are identical in both, no byte of the file is above 127, and the independent checker run fresh reports zero violations." ;
+    backlog:satisfiedByArtifact "the checker output and the file hashes, recorded in this register" .
+ex:ST_PageEncoding a backlog:Story ; backlog:hasEffort "3"^^xsd:decimal ; rdfs:label "Chapter pages read the same in any viewer: no byte above 127, proven by an independent control that the builder cannot bypass" ;
+    backlog:hasIdentifier "ST_PageEncoding" ; backlog:hasTitle "Chapter pages read the same in any viewer: no byte above 127, proven by an independent control that the builder cannot bypass" ;
+    backlog:belongsToLineage ex:Lineage6 ; backlog:hasInvestmentCategory backlog:Cat_Compliance ;
+    backlog:asRole "SEN0401 student and instructor" ; backlog:wantsCapability "every chapter page shows its arrows, icons and punctuation correctly whatever character set the viewer assumes, and a control that refuses a page whose file holds a byte above 127" ;
+    backlog:soThat "no student sees garbled symbols such as an arrow and a folder icon turned into letter sequences in the explorer tree" ;
+    backlog:satisfiesDeliverable ex:Del6_Rulings ; backlog:pursuesObjective ex:Obj6_RulingsProven ; backlog:hasAcceptanceCriterion ex:AC6_Encoding ;
+    backlog:effectiveDefinitionOfDone ex:DoD ; backlog:responsible ex:Executor_ClaudeCodeSession ; backlog:hasState backlog:Proposed ;
+    backlog:notYetScoreable true ; backlog:hasScoreabilityReason "Admitted by change request 49 and not yet groomed: the next planning scores it." .
+ex:CR_49 a backlog:ChangeRequest ; backlog:requestsChangeTo ex:Scope6 ; backlog:hasChangeDirection backlog:Direction_Grow ;
+    backlog:hasChangeRequestRationale "A defect of the lineage's own work: the chapter pages built in this lineage hold raw non-ASCII characters in their scripts, so a viewer that overrides the declared character set (reproduced by serving a page as Windows-1252) shows the explorer tree icons as letter sequences. It breaks the page-health part of the acceptance criterion of the rulings deliverable, which the checker did not look at." ;
+    backlog:hasDisposition backlog:Disp_Accepted ; backlog:supportsObjective ex:Obj6_RulingsProven ; backlog:belongsToLineage ex:Lineage6 .
+ex:IA_49 a backlog:ImpactAssessment ; backlog:analyzesRequest ex:CR_49 ; backlog:hasImpactStatement "1 item(s) added to Lineage6, 3 point(s) of recorded effort; serves objective Obj6_RulingsProven; the 14 current chapter pages get a new patch version, the page charset check and the independent checker each get a new version; read from the register on 2026-12-04." .
+ex:SC_49 a backlog:ScopeChange ; backlog:fulfillsRequest ex:CR_49 ; backlog:changesScope ex:Scope6 ; backlog:decidedBy backlog:Owner ; backlog:belongsToLineage ex:Lineage6 ;
+    backlog:hasScopeChangeRationale "Owner decision: Owner message 2026-12-04 09:17 (Istanbul), \"Some html chapters have garbled displays. Control and correct them. Additionally make the standard to prevent such problems happen again here and submit a handover to CME.\" The defect is in the work of this lineage and breaks its page-health criterion (G266)." ;
+    backlog:admitsItem ex:ST_PageEncoding .
