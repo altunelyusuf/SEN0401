@@ -3,12 +3,12 @@
 # (audited: the probe reads no record of the framework register; the validator keeps only the controlled individuals)
 """backlog_handover_rules_probe v1.3.0 (fixture repair 1.3.3: the G154 route fixture records a well-formed commit hash, not the letter c, because order check 1.20.0 reads a recorded value that is neither a hash nor a release tag as WITNESS_BROKEN) -- re-runnable proof of the five G148 rulings and the G150 rename case rulings (T-Box v1.146.0, shapes v1.179.0, A-Box v1.56.0).
 
-  A  L4 intent chain and the empty-epic rule do not judge a Cancelled item (an adopting project: a cancelled epic is not work to measure or groom).
+  A  L4 intent chain and the empty-epic rule do not judge a Cancelled item (FizyoVibe: a cancelled epic is not work to measure or groom).
   B  RS_DecompositionStateAgrees: a parent whose children are all Done or Cancelled, one at least Done, is not left open.
   C  the order check witnesses each ADOPTION of a lineage that claims adoptionRecordedAtOpen against the active Mission commit.
   D1 backlog_execution_ready lifts the freeze when the finding named by frozenBy is answered (covered by its own probe, fixture
      Lin_FrozenAnswered; this probe only checks that probe is the one the gate runs).
-  D2 a goal may derive from the scope of a mission that supersedes the one it contributes to (another registrant restart).
+  D2 a goal may derive from the scope of a mission that supersedes the one it contributes to (VAF restart).
 Each rule fires on its planted case and is silent on its control. Exit 0 when every expectation holds, 1 otherwise.
 """
 import glob, importlib.util, os, re, subprocess, sys, tempfile

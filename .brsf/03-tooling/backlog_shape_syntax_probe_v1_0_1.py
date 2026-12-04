@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""backlog_shape_syntax_probe v1.0.1 (Lineage 36, CT-S3: `--deps` names what the probe reads and runs nothing; without it the gate ran the probe to learn its inputs and read its verdict lines as file names) -- the SPARQL in the shapes reads in more than one query engine (another registrant note, G124).
+"""backlog_shape_syntax_probe v1.0.1 (Lineage 36, CT-S3: `--deps` names what the probe reads and runs nothing; without it the gate ran the probe to learn its inputs and read its verdict lines as file names) -- the SPARQL in the shapes reads in more than one query engine (VAF note, G124).
 
 SPARQL allows a space between a function name and its bracket; a fast-path engine used by a consumer (pyoxigraph 0.5.11) refuses
 `COALESCE ( ?a , ?b )`. Every select in the newest shapes file is written `NAME(` so one text reads in both. The probe fails on any

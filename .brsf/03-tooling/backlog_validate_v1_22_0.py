@@ -275,7 +275,7 @@ def _latest_overlay():
 
 
 def lineage_rule_set_adopters(data_files):
-    """v1.11.0 (an adopting project handover, successor-opening-ruleset-scope-and-mission-digest): the lineages
+    """v1.11.0 (FizyoVibe handover, successor-opening-ruleset-scope-and-mission-digest): the lineages
     that adopt RS_SeverityAudit_20260909 for themselves. A register-level adoption binds everything the
     register carries; a lineage-level one binds only that lineage's own work and the items it admitted,
     so a successor can adopt at its opening without its predecessor's closed history being re-judged
@@ -379,7 +379,7 @@ def validate_focused(data_files, baseline_tag):
     honest risk this trades for that speed: shapes that compare a changed subject against
     OTHER, unchanged ones (uniqueness, sibling checks) can miss a new violation that the
     change causes on an unchanged sibling's own focus node, because that sibling is never
-    re-checked. Exists for fast, local iteration during active development, per the adopting project's
+    re-checked. Exists for fast, local iteration during active development, per FizyoVibe's
     own real, evidenced handover (backlog_validate-runtime-at-production-scale) -- always run
     a full validate() before any real commit or publish; this function never replaces it."""
     root = subprocess.run(["git", "rev-parse", "--show-toplevel"],
@@ -557,7 +557,7 @@ def validate(data_files):
     the gate could reach; clause-proof calls this script directly and was never
     memoized).
 
-    REAL ADOPTER SCALE (v1.7.0, per the adopting project's own evidenced handover,
+    REAL ADOPTER SCALE (v1.7.0, per FizyoVibe's own evidenced handover,
     backlog_validate-runtime-at-production-scale): the 20-46s figure above
     describes ONLY this package's own small self-test fixtures. A real, actively-
     developed adopter register measured directly at 24,770 triples (13,132 in
@@ -1038,7 +1038,7 @@ def main():
     ap.add_argument("--method", default="http://example.org/backlog#Method_WSJF",
                     help="prioritisation method IRI for --next")
     ap.add_argument("--focus-changed", metavar="TAG",
-                    help="v1.7.0, real fix for the adopting project's own evidenced production-scale handover: "
+                    help="v1.7.0, real fix for FizyoVibe's own evidenced production-scale handover: "
                          "validate ONLY the real subjects that differ from TAG (a git tag/ref), via "
                          "pyshacl's own --focus. A real, measured 210x-plus speedup for a small, local "
                          "edit (confirmed: 210.3s full vs ~1s focused, same fixture) -- but "
